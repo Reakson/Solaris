@@ -1,5 +1,7 @@
 # Solaris
 
+An encrypted data vault and secure file-sharing platform for small organizations, powered by hybrid cryptography and role-based access control.
+
 Solaris is a local pilot of an encrypted organization vault. An owner can upload a file, grant access to a teammate's enrolled browser, and revoke future downloads. File contents and filenames are encrypted before leaving the browser. This version is intended for evaluation with sample data.
 
 ## Run the complete application
