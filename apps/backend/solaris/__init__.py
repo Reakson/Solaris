@@ -1,0 +1,1 @@
+"""Solaris encrypted vault API."""
