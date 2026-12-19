@@ -1,0 +1,211 @@
+import base64
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import boto3
+import pytest
+from alembic import command
+from alembic.config import Config
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from fastapi.testclient import TestClient
+from moto import mock_aws
+
+from solaris import mail, storage
+from solaris.db import DeletedObject, LoginSession, sessions
+from sqlalchemy import update
+from solaris.main import app
+from solaris.maintenance import clean, discard_pending
+from solaris.security import now
+
+
+def b64(data):
+    return base64.b64encode(data).decode()
+
+
+@pytest.fixture
+def bucket(tmp_path, monkeypatch):
+    settings = {
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'vault.db'}", "S3_BUCKET": "solaris-vault",
+        "COOKIE_SECURE": "false", "AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing",
+    }
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    for name in ("S3_ENDPOINT", "S3_PUBLIC_ENDPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    sessions.cache_clear()
+    storage.client.cache_clear()
+    command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
+    with mock_aws():
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="solaris-vault")
+        s3.put_bucket_versioning(Bucket="solaris-vault", VersioningConfiguration={"Status": "Enabled"})
+        yield s3
+    storage.client.cache_clear()
+    sessions().kw["bind"].dispose()
+    sessions.cache_clear()
+
+
+def browser():
+    return TestClient(app, headers={"X-Solaris-Request": "1"})
+
+
+def register(client, email, **fields):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072).public_key()
+    return client.post("/api/register", json={
+        "email": email, "password": "sample test password", "organization": "Example",
+        "public_key": b64(key.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)), **fields,
+    })
+
+
+def test_upload_share_and_revoke(bucket, monkeypatch):
+    owner, reader, outsider = browser(), browser(), browser()
+    assert register(owner, "owner@example.org").status_code == 201
+    outbox = []
+    monkeypatch.setattr(mail, "send_invitation", lambda *args: outbox.append(args))
+    assert owner.post("/api/invitations", json={"email": "reader@example.org"}).status_code == 201
+    invitation = outbox[0][-1]
+    assert register(reader, "reader@example.org", invitation=invitation).status_code == 403
+    assert reader.post("/api/invitations/request", json={"token": invitation}).json()["status"] == "pending"
+    request_id = owner.get("/api/organization/monitor").json()["requests"][0]["id"]
+    foreign = register(outsider, "foreign@example.org").json()["id"]
+    decision = f"/api/invitations/{request_id}/decision"
+    assert outsider.post(decision, json={"status": "approved"}).status_code == 404
+    assert owner.post(decision, json={"status": "approved"}).status_code == 204
+    assert register(reader, "wrong@example.org", invitation=invitation).status_code == 400
+    recipient = register(reader, "reader@example.org", invitation=invitation).json()["id"]
+    assert reader.get("/api/organization/monitor").status_code == 403
+    assert reader.post(decision, json={"status": "approved"}).status_code == 403
+    assert register(browser(), "reader@example.org", invitation=invitation).status_code == 400
+    envelope = {"envelope_version": 1, "size": 32, "content_iv": b64(b"a" * 12), "name_iv": b64(b"b" * 12),
+                "encrypted_name": b64(b"n" * 20), "wrapped_key": b64(b"k" * 384)}
+    assert reader.post("/api/files", json=envelope).status_code == 403
+    role_path = f"/api/members/{recipient}/role"
+    promote = {"previous_role": "reader", "role": "admin"}
+    assert reader.patch(role_path, json=promote).status_code == 403
+    assert outsider.patch(role_path, json=promote).status_code == 404
+    owner_id = owner.get("/api/me").json()["id"]
+    assert owner.patch(f"/api/members/{owner_id}/role", json={"role":"reader", "previous_role":"admin"}).status_code == 409
+    assert owner.patch(role_path, json=promote).status_code == 204
+    assert reader.get("/api/organization/monitor").status_code == 200
+    assert owner.patch(role_path, json={"role":"editor", "previous_role":"reader"}).status_code == 409
+    assert owner.patch(role_path, json={"role":"reader", "previous_role":"admin"}).status_code == 204
+    assert reader.get("/api/organization/monitor").status_code == 403
+    assert any(e["action"] == "member.role.reader" for e in owner.get("/api/audit").json())
+    assert owner.post("/api/files", json={**envelope, "name_iv": envelope["content_iv"]}).status_code == 422
+    reservation = owner.post("/api/files", json=envelope).json()
+    monkeypatch.setenv("ORG_QUOTA_BYTES", "32")
+    assert owner.post("/api/files", json=envelope).status_code == 409
+    path = "/api/files/" + reservation["id"]
+    obj = {"Bucket": "solaris-vault", "Key": reservation["upload"]["fields"]["key"]}
+    assert owner.get("/api/files").json() == []
+    assert owner.post(path + "/complete").status_code == 409
+    bucket.put_object(**obj, Body=b"short")
+    assert owner.post(path + "/complete").status_code == 409
+    version = bucket.put_object(**obj, Body=b"x" * 32)["VersionId"]
+    assert owner.post(path + "/complete").status_code == 204
+    bucket.put_object(**obj, Body=b"z" * 32)
+    assert owner.post(path + "/complete").status_code == 204
+    assert reader.post(path + "/download").status_code == 404
+    assert owner.put(path + "/grants/" + foreign, json={"wrapped_key": envelope["wrapped_key"]}).status_code == 404
+    assert outsider.get("/api/files").json() == []
+    assert outsider.post(path + "/download").status_code == 404
+    grant = path + "/grants/" + recipient
+    assert owner.put(grant, json={"wrapped_key": envelope["wrapped_key"]}).status_code == 204
+    assert reader.get("/api/files").json()[0]["id"] == reservation["id"]
+    assert reader.get(path + "/grants").status_code == 403
+    url = reader.post(path + "/download").json()["url"]
+    assert reader.post(path + "/download?purpose=preview").status_code == 200
+    assert parse_qs(urlsplit(url).query)["versionId"] == [version]
+    assert owner.delete(grant).status_code == 204
+    assert reader.get("/api/files").json() == []
+    assert reader.post(path + "/download").status_code == 404
+    events = [e["action"] for e in owner.get("/api/audit").json()]
+    assert events.count("file.uploaded") == 1
+    assert "access.revoked" in events
+    assert "preview.authorized" in events and "download.authorized" in events
+    assert reader.get("/api/audit").status_code == 403
+    assert len(outsider.get("/api/members").json()) == 1
+    abandoned = outsider.post("/api/files", json=envelope).json()
+    unused = {"Bucket": "solaris-vault", "Key": abandoned["upload"]["fields"]["key"]}
+    bucket.put_object(**unused, Body=b"x" * 32)
+    with sessions()() as db:
+        assert not discard_pending(db, now() - 86400)
+        assert discard_pending(db, now() + 1)
+        db.commit()
+        assert not discard_pending(db, now() + 1)
+    assert "Versions" not in bucket.list_object_versions(Bucket=unused["Bucket"], Prefix=unused["Key"])
+    assert owner.get("/api/files").json()[0]["id"] == reservation["id"]
+    assert owner.put(grant, json={"wrapped_key": envelope["wrapped_key"]}).status_code == 204
+    assert reader.delete(path).status_code == 403
+    assert owner.patch(role_path, json=promote).status_code == 204
+    assert reader.delete(path).status_code == 404  # A shared file, even for an admin.
+    assert outsider.delete(path).status_code == 404
+    assert owner.delete(path).status_code == 204
+    assert owner.get("/api/files").json() == reader.get("/api/files").json() == []
+    assert reader.post(path + "/download").status_code == 404
+    assert owner.post(path + "/complete").status_code == 404
+    assert owner.delete(path).status_code == 404
+    assert [e["action"] for e in owner.get("/api/audit").json()].count("file.deleted") == 1
+    assert "Versions" not in bucket.list_object_versions(Bucket=obj["Bucket"], Prefix=obj["Key"])
+    assert owner.post("/api/files", json=envelope).status_code == 201  # Quota reclaimed immediately.
+    # A replay of an unexpired POST cannot bring the file back. A later sweep
+    # removes any such orphan ciphertext once the upload window has passed.
+    bucket.put_object(**obj, Body=b"y" * 32)
+    with sessions()() as db:
+        db.get(DeletedObject, reservation["id"]).cleanup_after = now() - 1
+        db.commit()
+    clean()
+    assert "Versions" not in bucket.list_object_versions(Bucket=obj["Bucket"], Prefix=obj["Key"])
+
+
+def test_session_boundaries(bucket):
+    client = browser()
+    assert client.get("/api/me").status_code == 401
+    assert register(client, "admin@example.org").status_code == 201
+    cookie = client.cookies["solaris_session"]
+    assert client.post("/api/logout", headers={"X-Solaris-Request": ""}).status_code == 403
+    assert client.post("/api/logout").status_code == 204
+    assert client.get("/api/me", headers={"cookie": f"solaris_session={cookie}"}).status_code == 401
+    credentials = {"email": "admin@example.org", "password": "wrong"}
+    assert client.post("/api/login", json=credentials).status_code == 401
+    assert client.post("/api/login", json={**credentials, "password": "sample test password"}).status_code == 200
+
+
+def test_denial_presence_and_mail_failure(bucket, monkeypatch):
+    from fastapi import HTTPException
+    from solaris.db import Invitation
+    from solaris.security import digest
+
+    admin, visitor = browser(), browser()
+    register(admin, "owner@example.org", username="Ari")
+    roster = admin.get("/api/organization/monitor").json()["members"]
+    assert len(roster) == 1 and roster[0]["username"] == "Ari" and roster[0]["online"]
+    with sessions()() as db:
+        db.execute(update(LoginSession).values(last_seen=now() - 100))
+        db.commit()
+    assert not admin.get("/api/organization/monitor").json()["members"][0]["online"]
+    assert admin.post("/api/presence").json() == {"role": "admin"}
+    assert admin.get("/api/organization/monitor").json()["members"][0]["online"]
+    tokens = []
+    monkeypatch.setattr(mail, "send_invitation", lambda *args: tokens.append(args[-1]))
+    data = {"email": "visitor@example.org"}
+    assert admin.post("/api/invitations", json=data).status_code == 201
+    link = {"token": tokens[0]}
+
+    def fail(*args):
+        raise HTTPException(503, "Mail unavailable")
+
+    monkeypatch.setattr(mail, "send_invitation", fail)
+    assert admin.post("/api/invitations", json=data).status_code == 503
+    assert visitor.post("/api/invitations/status", json=link).json()["status"] == "invited"
+    assert admin.get("/api/organization/monitor").json()["requests"] == []
+    visitor.post("/api/invitations/request", json=link)
+    request_id = admin.get("/api/organization/monitor").json()["requests"][0]["id"]
+    assert admin.post(f"/api/invitations/{request_id}/decision", json={"status": "denied"}).status_code == 204
+    assert visitor.post("/api/invitations/request", json=link).json()["status"] == "denied"
+    assert register(visitor, data["email"], invitation=tokens[0]).status_code == 403
+    with sessions()() as db:
+        db.get(Invitation, digest(tokens[0])).expires = now() - 1
+        db.commit()
+    assert visitor.post("/api/invitations/status", json=link).status_code == 400

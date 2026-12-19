@@ -1,0 +1,35 @@
+name: Solaris checks
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: API integration tests
+        working-directory: apps/backend
+        run: |
+          python -m pip install -e ".[test]"
+          python -m pytest -q
+      - name: Frontend build and cryptography tests
+        working-directory: apps/frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Start the local stack
+        run: |
+          cp .env.example .env
+          docker compose up --build -d
+          curl --retry 20 --retry-connrefused --retry-delay 2 --fail http://localhost:8080/api/health
+      - name: Browser sharing flow
+        working-directory: apps/frontend
+        run: npx playwright test
+      - if: always()
+        run: docker compose down

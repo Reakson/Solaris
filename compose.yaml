@@ -1,0 +1,70 @@
+name: solaris
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:8025:8025"
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: solaris
+      POSTGRES_USER: solaris
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solaris -d solaris"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  storage:
+    build: ./infra/storage
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:8080
+    volumes:
+      - object-data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+  init:
+    build: ./apps/backend
+    environment: &api-env
+      DATABASE_URL: postgresql+psycopg://solaris:${POSTGRES_PASSWORD}@db:5432/solaris
+      S3_BUCKET: solaris-vault
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      COOKIE_SECURE: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    command: ["sh", "-ec", "alembic upgrade head && python -m solaris.init_bucket"]
+  api:
+    build: ./apps/backend
+    environment:
+      <<: *api-env
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-none}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-solaris@localhost}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+  web:
+    build: ./apps/frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on: [api]
+volumes:
+  postgres-data:
+  object-data:
