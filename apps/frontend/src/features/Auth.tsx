@@ -38,14 +38,15 @@ export function Auth({ mode, onLogin }: { mode: "login" | "create" | "join"; onL
     <p className="intro">{mode === "login" ? "Sign in to your organization’s vault." :
       mode === "create" ? "Set up your organization and its first device." : "Open the link in your invitation email, or paste it below."}</p>
     <form onSubmit={submit} key={mode}>
-      {mode === "create" && <label>Organization name<input name="organization" maxLength={100} required /></label>}
+      {mode === "create" && <div className="new-account">
+        <label>Organization name<input name="organization" autoComplete="organization" maxLength={100} required /></label>
+        <label>Username<input name="username" autoComplete="nickname" maxLength={80} required /></label>
+      </div>}
       {mode === "join" ? <label>Invitation link or code<input name="invitation" required /></label> : <>
-      {mode === "create" && <label>Username<input name="username" autoComplete="nickname" maxLength={80} required /></label>}
       <label>Email<input name="email" type="email" placeholder="you@company.com" autoComplete="username" required /></label>
-      <label>Password<input name="password" type="password" minLength={mode === "login" ? 1 : 12}
+      <label>Password<input name="password" type="password" placeholder={mode === "create" ? "At least 12 characters" : undefined} minLength={mode === "login" ? 1 : 12}
         maxLength={256} autoComplete={mode === "login" ? "current-password" : "new-password"} required /></label></>}
-      {mode === "create" && <p className="notice">Use at least 12 characters. This browser profile holds your only device key.
-        Clearing site data removes your ability to decrypt files. Use sample files for this pilot.</p>}
+      {mode === "create" && <p className="notice">This browser holds your only device key. Clearing site data removes access to your files. Use sample files for this pilot.</p>}
       <button className="primary submit" disabled={busy}>{busy ? "Working…" : mode === "login" ? "Sign in" : mode === "join" ? "Open invitation" : "Enroll this device"}<span aria-hidden="true">→</span></button>
     </form>
     {error && <p role="alert">{error}</p>}

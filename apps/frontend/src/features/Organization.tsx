@@ -102,7 +102,7 @@ export function Organization({currentId}: {currentId: string}) {
       {roleError && <p role="alert">{roleError}</p>}
       <small className="section-footnote">Online within the last 90 seconds · Updates every 10 seconds</small>
     </section>
-    <aside className="panel access-desk"><p className="kicker">Onboarding</p><h2>Invite a teammate</h2>
+    <aside id="invite-teammate" className="panel access-desk"><p className="kicker">Onboarding</p><h2>Invite a teammate</h2>
     <p className="intro">Email a personal link. Review their request before they join.</p>
     <form onSubmit={invite}>
       <label>Teammate email<input name="email" type="email" placeholder="name@company.com" required /></label>

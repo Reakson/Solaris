@@ -7,7 +7,10 @@ import { Vault } from "./features/Vault";
 import { Brand } from "./components/Brand";
 import { InvitationPage } from "./features/Invitation";
 import { Home } from "./features/Home";
+import "@fontsource-variable/manrope";
+import "@fontsource/source-serif-4/latin-500-italic.css";
 import "./styles.css";
+import "./home.css";
 
 function App() {
   const [hash, setHash] = useState(window.location.hash);
@@ -40,15 +43,21 @@ function App() {
       if (!(e instanceof ApiError && e.status === 401)) setError(message(e));
     }).finally(() => setLoading(false));
   }, []);
-  const teamView = profile?.role === "admin" && hash === "#team";
-  const home = ["", "#", "#how-it-works"].includes(hash);
+  const teamView = profile?.role === "admin" && (hash === "#team" || hash === "#invite-teammate");
+  const home = ["", "#", "#how-it-works", "#security", "#faq"].includes(hash);
+  useEffect(() => {
+    if (loading) return;
+    const section = (teamView || (!profile && home)) && hash ? document.getElementById(hash.slice(1)) : null;
+    if (section) section.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [hash, loading, home, teamView, profile?.id]);
   const authMode = hash === "#create" ? "create" : hash === "#join" ? "join" : "login";
-  return <>{error && <p role="alert">{error}</p>}
-    {loading ? <main>Opening Solaris…</main> : invite ? <InvitationPage key={invite} token={invite} profile={profile}
+  return <>{error && (!home || profile) && <p role="alert">{error}</p>}
+    {loading ? <main className="opening" role="status"><Brand />Opening Solaris…</main> : invite ? <InvitationPage key={invite} token={invite} profile={profile}
       onLogin={setProfile} onLogout={() => setProfile(null)} leave={() => {
         history.replaceState(null, "", window.location.pathname + window.location.search); setHash("");
       }} /> : !profile ? home ? <Home /> : <Auth key={authMode} mode={authMode} onLogin={p => {
-        setProfile(p); setError(""); location.hash = hash === "#team" ? "team" : "vault";
+        setProfile(p); setError(""); location.hash = hash === "#team" || hash === "#invite-teammate" ? hash : "vault";
       }} /> :
        <div className="workbench"><aside className="workspace-rail"><Brand />
          <div className="rail-group"><p className="kicker">Workspace</p><nav className="workspace-nav" aria-label="Workspace sections">

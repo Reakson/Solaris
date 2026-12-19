@@ -1,38 +1,66 @@
-import { Brand } from "../components/Brand";
+import { ArrowRight, ArrowUpRight, FileLock2, KeyRound, LockKeyhole, Mail, Plus, Share2, Users } from "lucide-react";
+import { Brand, VaultDial } from "../components/Brand";
+
+const steps = [
+  { icon: FileLock2, title: "Encrypt before upload", detail: "Your browser encrypts each file and its name before sending it to storage." },
+  { icon: Share2, title: "Share with the right people", detail: "Give a teammate access to one file at a time. Revoke future downloads whenever you need to." },
+  { icon: Users, title: "Manage your team", detail: "Approve join requests, assign roles and see who requested a preview or download." },
+];
+
+const questions = [
+  ["How do I join an existing team?", "Choose Accept invitation and paste the link from your email. Request access, then use the same link after an admin approves you to finish setting up your account."],
+  ["Who can open my files?", "You and the teammates you grant access to can open a file on your enrolled browsers. An admin role alone does not give someone access to your files."],
+  ["Can I sign in on another device?", "You can sign in, but you need the original browser profile to open files. This pilot has no key recovery. Clearing site data or losing that profile can permanently lock you out of your files."],
+  ["What happens when I revoke access?", "Solaris stops issuing new download links for that teammate. Existing links can work for up to 60 seconds, and copies already downloaded stay readable."],
+];
 
 export function Home() {
   return <div className="public-home">
-    <header className="shell topbar"><Brand /><nav className="home-nav" aria-label="Main navigation">
-      <a href="#how-it-works">How it works</a><a className="nav-signin" href="#signin">Sign in</a>
-    </nav></header>
+    <header className="shell topbar">
+      <Brand />
+      <nav className="home-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#security">Security</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a className="nav-signin" href="#signin">Sign in <ArrowUpRight size={17} /></a>
+    </header>
     <main>
-      <section className="landing-hero"><div className="shell hero-grid">
-        <div className="hero-copy"><p className="kicker">Encrypted file sharing for teams</p>
+      <section className="shell hero-grid">
+        <div className="hero-copy">
+          <p className="kicker"><LockKeyhole size={15} /> Encrypted file sharing</p>
           <h1>Your team’s files.<br /><em>Your control.</em></h1>
-          <p>Keep confidential documents in one encrypted workspace. Share a file with a teammate and decide when their access ends.</p>
-          <div className="hero-actions"><button className="primary" onClick={() => {location.hash = "create";}}>Create organization</button>
-            <button onClick={() => {location.hash = "join";}}>Accept invitation</button></div>
-        </div>
-        <figure className="preview-stage" aria-label="Illustration of a Solaris workspace with sample files">
-          <div className="preview-window" aria-hidden="true">
-            <div className="preview-bar"><Brand /><span>Workspace preview</span></div>
-            <div className="preview-body"><p className="kicker">Design studio</p><h2>File vault</h2>
-              <div className="sample-file"><i>PDF</i><strong>Client agreement.pdf</strong><span>Shared</span></div>
-              <div className="sample-file"><i>CSV</i><strong>Project budget.csv</strong><span>Private</span></div>
-              <div className="sample-file"><i>TXT</i><strong>Meeting notes.txt</strong><span>Private</span></div>
-            </div>
+          <p>Keep sensitive files in one encrypted vault. Choose who can open each file and when their access ends.</p>
+          <div className="hero-actions">
+            <button className="primary" onClick={() => { location.hash = "create"; }}>Create organization <ArrowRight size={19} /></button>
+            <button onClick={() => { location.hash = "join"; }}><Mail size={18} /> Accept invitation</button>
           </div>
-          <figcaption><img src="/solaris-shield.svg" width="28" height="28" alt="" /><div><strong>Device-side encryption</strong><small>Files and filenames</small></div></figcaption>
-        </figure>
-      </div></section>
-      <section className="shell workflow" id="how-it-works"><p className="kicker">How Solaris works</p>
-        <h2>From a private file to a shared workspace.</h2>
-        <div className="workflow-grid">
-          <article><span>01 / STORE</span><h3>Encrypt before upload</h3><p>Your browser encrypts each file before sending it to storage. Its private device key stays on your device.</p></article>
-          <article><span>02 / SHARE</span><h3>Choose the recipient</h3><p>Grant a teammate access to a specific file. Revoke access to stop new downloads.</p></article>
-          <article><span>03 / MANAGE</span><h3>Run your team</h3><p>Invite by email, approve join requests, and manage member roles from the team dashboard.</p></article>
         </div>
+        <img className="vault-art" src="/vault.svg" width="620" height="530" alt="" />
       </section>
-    </main><footer className="shell shell-footer"><span>Solaris · Organization vault</span><span>Local pilot</span></footer>
+      <section className="shell workflow" id="how-it-works" aria-label="How it works">
+        {steps.map(({ icon: Icon, title, detail }) => <article key={title}>
+          <div className="step-icon"><Icon size={24} strokeWidth={1.8} /></div>
+          <div><h2>{title}</h2><p>{detail}</p></div>
+        </article>)}
+      </section>
+      <section className="shell security" id="security">
+        <div>
+          <p className="kicker"><KeyRound size={16} /> Security</p>
+          <h2>Your key stays in your browser.</h2>
+          <p>Solaris encrypts files with AES-256-GCM. When you share a file, your browser protects its key with your teammate’s public key. Your private key stays on your device.</p>
+          <a href="#faq">What if I change devices? <ArrowRight size={17} /></a>
+        </div>
+        <VaultDial />
+      </section>
+      <section className="shell questions" id="faq">
+        <h2>Frequently asked questions</h2>
+        <div>{questions.map(([question, answer]) => <details key={question}>
+          <summary>{question}<Plus size={20} /></summary>
+          <p>{answer}</p>
+        </details>)}</div>
+      </section>
+    </main>
+    <footer className="shell shell-footer"><Brand /><a href="#">Back to top ↑</a></footer>
   </div>;
 }

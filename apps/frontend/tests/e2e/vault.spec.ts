@@ -17,7 +17,8 @@ test("email invitation, admin approval, preview, download and revocation", async
   const id = randomUUID();
   const readerEmail = `reader-${id}@example.org`;
   await enroll(page, `owner-${id}@example.org`);
-  await page.getByRole("link", {name:"Team & access"}).click();
+  await page.getByRole("link", {name:"Invite a teammate"}).click();
+  await expect(page.getByLabel("Teammate email")).toBeInViewport();
   await page.getByLabel("Teammate email").fill(readerEmail);
   await page.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByText(`Invitation sent to ${readerEmail}.`, {exact: false})).toBeVisible();
@@ -72,12 +73,12 @@ test("email invitation, admin approval, preview, download and revocation", async
     await page.getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByRole("button", { name: "Grant access" })).toBeVisible();
     await reader.reload();
-    await expect(reader.getByText("No files on this page.")).toBeVisible();
+    await expect(reader.getByRole("heading", { name: "Your vault is empty" })).toBeVisible();
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button", {name:"Delete", exact:true}).click();
     await expect(page.getByText(name, {exact:true})).toBeVisible();
     page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", {name:"Delete", exact:true}).click();
-    await expect(page.getByText("No files on this page.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your vault is empty" })).toBeVisible();
   } finally { await other.close(); }
 });

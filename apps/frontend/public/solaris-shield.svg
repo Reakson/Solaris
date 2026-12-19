@@ -1,13 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="brass" x2=".8" y2="1">
-      <stop stop-color="#ffe2af"/>
-      <stop offset=".52" stop-color="#f5bb79"/>
-      <stop offset="1" stop-color="#c17c47"/>
-    </linearGradient>
-  </defs>
-  <path fill="#182838" d="M32 2C23 8 14 10 5 11v18c0 16 10 26 27 34 17-8 27-18 27-34V11C50 10 41 8 32 2Z"/>
-  <path fill="url(#brass)" d="M32 7C24 12 16 14 10 15v14c0 12 7 22 22 29 15-7 22-17 22-29V15c-6-1-14-3-22-8Z"/>
-  <path fill="#182838" d="M32 21a8 8 0 0 0-3.5 15.2L26 46h12l-2.5-9.8A8 8 0 0 0 32 21Z"/>
-  <path fill="none" stroke="#844f32" stroke-width="2.3" stroke-linecap="round" d="M32 14v2m-10 2 1.5 1.5m17-1.5L39 19.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <g fill="#ffb51b">
+    <path id="r" d="M21 1h6l-1 11h-4zM21 47h6l-1-11h-4z"/>
+    <use href="#r" transform="rotate(22.5 24 24)"/>
+    <use href="#r" transform="rotate(45 24 24)"/>
+    <use href="#r" transform="rotate(67.5 24 24)"/>
+    <use href="#r" transform="rotate(90 24 24)"/>
+    <use href="#r" transform="rotate(112.5 24 24)"/>
+    <use href="#r" transform="rotate(135 24 24)"/>
+    <use href="#r" transform="rotate(157.5 24 24)"/>
+    <circle cx="24" cy="24" r="10.5"/>
+  </g>
+  <path fill="#111e36" d="M22.2 24.6a3.6 3.6 0 1 1 3.6 0L27 30h-6z"/>
 </svg>

@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 620 530" fill="none">
+  <defs>
+    <linearGradient id="sun" x2=".3" y2="1">
+      <stop stop-color="#ffe79a"/><stop offset=".7" stop-color="#ffbd28"/><stop offset="1" stop-color="#f29c0a"/>
+    </linearGradient>
+    <linearGradient id="case" x2=".65" y2="1">
+      <stop stop-color="#586e94"/><stop offset=".2" stop-color="#354969"/><stop offset=".57" stop-color="#192c4b"/><stop offset="1" stop-color="#0c172f"/>
+    </linearGradient>
+    <linearGradient id="steel" x2=".8" y2=".75">
+      <stop stop-color="#859cc1"/><stop offset=".37" stop-color="#c1d1e9"/><stop offset=".42" stop-color="#7185a8"/><stop offset=".75" stop-color="#2d405c"/><stop offset="1" stop-color="#60799d"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1=".3" x2="1" y2=".5">
+      <stop stop-color="#0a142b"/><stop offset=".22" stop-color="#1e3051"/><stop offset=".8" stop-color="#182642"/><stop offset="1" stop-color="#111b34"/>
+    </linearGradient>
+    <linearGradient id="door" x1=".35" x2=".65" y2="1">
+      <stop stop-color="#3f5475"/><stop offset=".6" stop-color="#243754"/><stop offset="1" stop-color="#182843"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="1" y2=".7">
+      <stop stop-color="#fff"/><stop offset=".22" stop-color="#b6c3da"/><stop offset=".4" stop-color="#f6faff"/>
+      <stop offset=".56" stop-color="#7d8ba8"/><stop offset=".78" stop-color="#405473"/><stop offset="1" stop-color="#bacbe3"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".12" y2="1">
+      <stop stop-color="#fff5bf"/><stop offset=".18" stop-color="#ffdb61"/><stop offset=".46" stop-color="#c3790b"/><stop offset=".7" stop-color="#f9b211"/><stop offset="1" stop-color="#844113"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".08" x2=".8" y2="1">
+      <stop stop-color="#fff1a8"/><stop offset=".36" stop-color="#ffd04a"/><stop offset="1" stop-color="#ffa20e"/>
+    </linearGradient>
+    <linearGradient id="hinge">
+      <stop stop-color="#0b1831"/><stop offset=".2" stop-color="#61799a"/><stop offset=".42" stop-color="#95acc7"/><stop offset=".67" stop-color="#405270"/><stop offset="1" stop-color="#13233d"/>
+    </linearGradient>
+    <linearGradient id="page" x2=".8" y2="1">
+      <stop stop-color="#fff"/><stop offset=".8" stop-color="#eef4ff"/><stop offset="1" stop-color="#b3c3dc"/>
+    </linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#15253d" stop-opacity=".42"/><stop offset="1" stop-color="#27374b" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#db8f11" opacity=".42"/>
+    </pattern>
+    <filter id="lift" x="-60%" y="-60%" width="230%" height="240%">
+      <feDropShadow dx="3" dy="10" stdDeviation="9" flood-color="#101e37" flood-opacity=".28"/>
+    </filter>
+    <path id="star" d="M0-15Q1-1 14 0Q1 1 0 15Q-1 1-14 0Q-1-1 0-15Z"/>
+    <g id="joint">
+      <rect x="-3" y="3" width="39" height="55" rx="8" fill="#0a172f"/>
+      <rect x="-4" y="0" width="35" height="51" rx="5" fill="url(#case)" stroke="#0d1a32"/>
+      <rect width="22" height="52" rx="6" fill="url(#hinge)"/>
+      <path d="M2 2h18" stroke="#aac1dd"/><path d="M0 25h22" stroke="#101b31" stroke-width="3"/>
+      <path d="M0 27h22" stroke="#96aeca"/>
+    </g>
+    <g id="tick" stroke="#e4edff">
+      <path d="M0-88v11" stroke-width="2.4"/>
+      <path d="M0-88v5" id="small"/>
+      <use xlink:href="#small" transform="rotate(6)"/><use xlink:href="#small" transform="rotate(12)"/>
+      <use xlink:href="#small" transform="rotate(18)"/><use xlink:href="#small" transform="rotate(24)"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#tick"/><use xlink:href="#tick" transform="rotate(30)"/><use xlink:href="#tick" transform="rotate(60)"/>
+    </g>
+    <g id="screw">
+      <circle r="5.5" fill="#111d35"/><circle r="4.2" cy="-1" fill="url(#steel)"/><path d="m-2 1 4-4" stroke="#182944" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <!-- Solar disc and orbital guides -->
+  <circle cx="329" cy="232" r="208" fill="url(#sun)"/>
+  <circle cx="329" cy="232" r="208" fill="url(#dots)"/>
+  <g stroke="#9ca6b6">
+    <ellipse cx="321" cy="254" rx="300" ry="141" transform="rotate(-26 321 254)" stroke-dasharray="4 6"/>
+    <ellipse cx="309" cy="269" rx="295" ry="125" transform="rotate(16 309 269)" stroke-opacity=".64"/>
+  </g>
+  <ellipse cx="306" cy="454" rx="263" ry="51" fill="url(#shadow)"/>
+  <ellipse cx="317" cy="450" rx="177" ry="27" fill="url(#shadow)"/>
+  <g fill="#182842">
+    <use xlink:href="#star" transform="translate(111 91) scale(1.15)"/>
+    <use xlink:href="#star" transform="translate(545 134) scale(1.4)"/>
+    <use xlink:href="#star" transform="translate(85 412) scale(.82)"/>
+    <circle cx="68" cy="206" r="4"/><circle cx="534" cy="85" r="3"/>
+  </g>
+  <g fill="#f6b21b">
+    <use xlink:href="#star" transform="translate(78 114) scale(.65)"/>
+    <use xlink:href="#star" transform="translate(564 108) scale(.6)"/>
+    <circle cx="569" cy="289" r="7"/><circle cx="111" cy="440" r="4"/>
+  </g>
+  <!-- Cast metal housing -->
+  <path d="M125 127 214 83Q226 77 245 80l233 31q34 4 34 36v230q0 22-19 32l-98 48-264-41Z" fill="url(#side)"/>
+  <path d="m125 127 89-44q12-6 31-3l233 31q18 2 26 12l-104 57Z" fill="url(#steel)"/>
+  <path d="M127 128 216 85q11-5 29-3l233 31q16 2 24 9l-104 51Z" fill="url(#case)"/>
+  <path d="m445 161 44-21q11-5 11 10v224q0 18-12 24l-44 21q-11 5-11-10V181q0-15 12-20Z" stroke="#43577a" stroke-width="1.4"/>
+  <path d="m444 160 44-21q11-5 11 9v224q0 18-12 24l-44 21q-11 5-11-10V179q0-14 12-19Z" stroke="#09152c" stroke-width="3"/>
+  <g stroke="#0a152d" stroke-width="5" stroke-linecap="round">
+    <path d="m449 359 32-16m-32 27 32-16m-32 27 32-16"/>
+  </g>
+  <g transform="matrix(1 .135 0 1 110 126)">
+    <rect width="304" height="294" rx="33" fill="url(#case)" stroke="url(#steel)" stroke-width="3"/>
+    <rect x="14" y="14" width="276" height="266" rx="23" fill="#071126" stroke="#566b89" stroke-width="1.5"/>
+    <rect x="20" y="20" width="263" height="254" rx="20" fill="url(#door)" stroke="url(#steel)" stroke-width="2"/>
+    <rect x="27" y="27" width="249" height="240" rx="15" stroke="#142440"/>
+    <rect x="28" y="28" width="247" height="238" rx="14" stroke="#778daa" stroke-opacity=".5"/>
+    <use xlink:href="#joint" x="7" y="46"/><use xlink:href="#joint" x="7" y="196"/>
+    <use xlink:href="#screw" x="46" y="44"/><use xlink:href="#screw" x="258" y="44"/>
+    <use xlink:href="#screw" x="46" y="250"/><use xlink:href="#screw" x="258" y="250"/>
+    <!-- Recessed combination wheel -->
+    <g transform="translate(155 145)" filter="url(#lift)">
+      <circle r="104" fill="#081429" stroke="#586d89" stroke-width="2"/>
+      <circle cx="-4" cy="2" r="100" fill="url(#hinge)"/>
+      <g transform="translate(-9 3)">
+        <circle r="99" fill="url(#chrome)"/>
+        <circle r="93" fill="url(#case)" stroke="#0c1b35" stroke-width="2"/>
+        <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+        <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+        <path d="m-6-90 6 12 6-12Z" fill="#ffc035"/>
+        <circle r="70" fill="#0e1a33" stroke="#6e85a7"/>
+        <circle r="62" fill="url(#brass)" stroke="#844e17" stroke-width="2"/>
+        <circle cx="-10" cy="3" r="61" fill="url(#gold)" stroke="#fff2ae" stroke-width="2"/>
+        <circle cx="-10" cy="3" r="51" stroke="#b06b07" stroke-width="1.6"/>
+        <circle cx="-10" cy="4" r="50" stroke="#fff1a6" stroke-width="1.6"/>
+        <path d="M-17 6a16 16 0 1 1 14 0l5 23h-24Z" fill="#13213a" stroke="#ffdf6d" stroke-width="2"/>
+        <path d="M-24-5a15 15 0 0 1 29 0 16 16 0 0 0-29 0" fill="#050a15"/>
+      </g>
+    </g>
+  </g>
+  <!-- A file and its access badge, in front of the safe -->
+  <g transform="translate(34 264) rotate(-15)" filter="url(#lift)">
+    <path d="M0 12Q0 0 12 0h49l28 30v72q0 12-12 12H12q-12 0-12-12Z" fill="url(#page)" stroke="#ccd7e9" stroke-width="1.5"/>
+    <path d="M61 0v21q0 9 9 9h19" fill="#a5b7d3"/>
+    <path d="M18 28h22" stroke="#ffb71c" stroke-width="7" stroke-linecap="round"/>
+    <path d="M18 50h51M18 65h51M18 80h30" stroke="#62789e" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(439 342) rotate(10 57 60)" filter="url(#lift)">
+    <path d="M60 0Q84 16 119 19v36q0 46-59 74Q6 103 6 55V19Q33 16 60 0" fill="url(#brass)" stroke="#ba7411" stroke-width="2"/>
+    <path d="M55 0Q78 16 111 19v36q0 46-56 72Q0 101 0 55V19Q32 16 55 0Z" fill="url(#gold)" stroke="#fff0a7" stroke-width="2.5"/>
+    <path d="M55 11Q75 24 101 27v27q0 39-46 62Q10 93 10 54V27Q36 24 55 11Z" stroke="#da870b" stroke-width="1.4"/>
+    <path d="m32 61 16 16 32-35" stroke="#172741" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
