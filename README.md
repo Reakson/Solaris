@@ -1,93 +1,126 @@
 # Solaris
 
-An encrypted data vault and secure file-sharing platform for small organizations, powered by hybrid cryptography and role-based access control.
+Solaris is an encrypted file vault for small teams. Your browser encrypts each file and its name before upload. You choose who can open it, and you can stop future downloads without deleting the file.
 
-Solaris is a local pilot of an encrypted organization vault. An owner can upload a file, grant access to a teammate's enrolled browser, and revoke future downloads. File contents and filenames are encrypted before leaving the browser. This version is intended for evaluation with sample data.
+**Got an invitation?** Open the link, choose **Request access**, then wait for an Owner or Admin to approve you. Return to the same link, enter a username and password, and choose **Join workspace**. You don’t need to install anything. Invitation links expire after 24 hours.
 
-## Run the complete application
+[Run locally](#run-locally) · [Try file sharing](#try-file-sharing) · [Compare roles](#workspace-roles) · [Open files on another device](#open-files-on-another-device) · [Troubleshooting](#troubleshooting)
 
-From the repository root on a machine with Docker Compose v2:
+![Solaris File vault showing a sample CSV shared with one teammate and the Revoke button](docs/solaris-vault.png)
+
+## Run locally
+
+This pilot is designed for **sample data**. You need [Git](https://git-scm.com/downloads), [Docker with Compose v2](https://docs.docker.com/compose/install/), and a recent browser. Start Docker before running the commands below.
+
+### 1. Get the project
+
+```sh
+git clone https://github.com/Reakson/Solaris.git
+cd Solaris
+```
+
+Already have a copy? Open a terminal in the folder containing `compose.yaml` and continue below.
+
+### 2. Create your local settings
+
+Run the command for your system **once**. If you already have a `.env` file, keep it.
+
+**Windows PowerShell**
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+**macOS or Linux**
+
+```sh
+cp -n .env.example .env
+```
+
+### 3. Start Solaris
+
+```sh
 docker compose up --build -d
 ```
 
-On Linux/macOS use `cp .env.example .env`. Open **http://localhost:8080**. Use that exact origin: Web Crypto and the device key store are tied to the browser origin, and the local storage service allows it. The first build compiles the pinned MinIO release and can take several minutes. `docker compose logs init api web` shows migration, API, and web startup status. The database and ciphertext persist in separate named volumes.
+The first build can take several minutes. Open **[http://localhost:8080](http://localhost:8080)**. You should see **Create organization** and **Accept invitation**.
 
-### Try the sharing workflow
-
-1. Choose **Create organization**, enter an organization name, username, email, and password of at least 12 characters. This enrolls the browser and creates the Owner account.
-2. Under **Team & access**, enter a teammate's email and click **Send invitation**. The default local SMTP server, Mailpit, captures the message at **http://localhost:8025** instead of sending it to an external inbox.
-3. In a **second persistent browser profile**, open the emailed link and select **Request access**. The admin can **Approve** or **Deny** it under **Join requests**. Once approved, the invitation page lets the recipient choose their username and password and enroll. They can reopen the same email link to check status until it expires.
-4. New teammates join as Readers. To change permissions after enrollment, open **Team & access → Member directory → Edit role**, choose Reader, Editor, Auditor or Admin, then **Save role**. Only the Owner can appoint or demote Admins. In **File vault**, upload a sample file, choose **Access**, and grant a Reader access. In the recipient profile, refresh the vault and download it.
-5. Revoke access from the owner profile. Refresh the recipient vault; the file disappears and new download requests are denied. An already-issued link remains valid for up to 60 seconds, and previously downloaded copies remain readable.
-6. To remove your own file from the vault for everyone, select **Delete** and confirm the filename. Only an Owner, Admin or Editor who owns the file can do this. Deletion is recorded in the activity feed.
-
-### Workspace roles
-
-- **Owner:** One per organization. In **Team & access → Organization ownership**, the Owner can transfer ownership to a current Admin or delete the organization. Both require the Owner's password. A transfer makes the previous Owner an Admin. Deletion also requires typing the exact organization name and removes every account and file in that organization.
-- **Admin:** Invite members, review join requests, assign Reader, Editor or Auditor roles, and view the security report. Owners and Admins have Editor file permissions, not automatic access to others' files.
-- **Editor:** Upload files, share or delete their own files, and open files shared with them.
-- **Reader:** Open granted files without uploading or managing access.
-- **Auditor:** Read the 30-day security report and recent activity only. Vault access is suspended, including files previously granted. File owners can revoke existing grants while a recipient is an Auditor.
-
-**Team overview** shows the member count, usernames, roles and presence. A visible signed-in browser sends a heartbeat every 30 seconds; after 90 seconds without one its member appears offline unless another session is active. The activity feed distinguishes authorized downloads from in-app text preview requests (`.txt`, `.md`, `.csv`, `.json`, `.log`, up to 1 MiB). Neither event proves a person read or saved a file.
-
-### Deliver to real inboxes
-
-Configure the API environment (or Compose `.env`) with a reachable HTTPS `PUBLIC_APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls` or `tls`), `SMTP_FROM` (an authorized sender), and the provider's `SMTP_USERNAME` / `SMTP_PASSWORD` if required. Recreate the API container after changing its environment. `localhost` invitation URLs work only on the host computer. For remote use, the application, storage URLs and browser CORS/CSP must also be deployed for the public origin. Keep the development inbox loopback-only.
-
-### Open your files on another device
-
-**New accounts:** Just sign in on the other browser. The standard signup option protects a separate backup key with your password. Anyone with your password can access your vault, so use a strong, unique password.
-
-**Existing accounts:** In the original browser where your files open, choose **File vault → Enable easy sign-in**, enter your current password and confirm once. This also covers existing files and shares. If you previously used a recovery code, enabling easy sign-in replaces it.
-
-**Separate recovery code:** Uncheck password unlock at signup. In the original vault, choose **Use a recovery code instead**, save your code somewhere safe and enable recovery. On another browser, enter it after signing in and choose **Restore vault**. You can replace a lost code in the original browser.
-
-The pilot supports retroactive setup for up to 1,000 file grants. Without the original key or a prior backup, signing in cannot unlock existing files. Verify access on a second browser before clearing site data.
-
-## Project map
-
-| Path | Responsibility |
+| Local address | What it opens |
 | --- | --- |
-| `apps/frontend/src/features/` | Sign-in and enrollment, organization invitations, vault transfers, sharing, audit UI |
-| `apps/frontend/src/crypto/` | Web Crypto envelope format and IndexedDB device key store |
-| `apps/backend/solaris/` | FastAPI identity, authorization, metadata, quotas, audit, direct storage signing |
-| `apps/backend/migrations/` | Alembic migrations for PostgreSQL |
-| `apps/backend/tests/` | API, authorization, migration, and storage integration tests |
-| `apps/frontend/tests/` | Web Crypto tests and a two-browser Playwright workflow |
-| `infra/storage/`, `compose.yaml` | Local versioned object storage, PostgreSQL, API and same-origin web entry point |
-| `docs/architecture.md` | Data flow, role matrix, scaling, and operations |
-| `docs/security.md` | Encryption format, trust model, limitations, and production gaps |
+| [localhost:8080](http://localhost:8080) | Solaris — create a workspace, sign in and manage files |
+| [localhost:8025](http://localhost:8025) | Mailpit — read invitation emails sent by the local demo |
+| [localhost:8080/api/health](http://localhost:8080/api/health) | API health check — expect `{"status":"ok"}` |
 
-## Development checks
+To pause the demo, run `docker compose stop`. To resume it with your accounts and files, run `docker compose start`.
 
-Backend (Python 3.12+, preferably in a virtual environment):
+## Try file sharing
 
-```powershell
-cd apps/backend
-python -m pip install -e ".[test]"
-python -m pytest -q
-```
+Use **two separate browser profiles** on the same computer, such as Chrome and Firefox. Two tabs in one profile share a sign-in. You can use the example addresses below without creating real email accounts.
 
-Frontend (Node 22.18+):
+### Create a team
 
-```powershell
-cd apps/frontend
-npm ci
-npm test
-npm run build
-```
+1. **Owner:** In the first browser, choose **Create organization**. Enter `Lotus Studio`, `Dara`, `dara@example.org` and a unique password of at least 12 characters. Leave **Unlock my files when I sign in on other devices** checked and select **Create workspace**.
+2. **Owner:** Open **Team & access**, enter `sokha@example.org` and choose **Send invitation**.
+3. **Teammate:** In the second browser, open [Mailpit](http://localhost:8025). Open Sokha’s invitation, follow the link and select **Request access**.
+4. **Owner:** Under **Team & access → Join requests**, choose **Approve**. If the request is missing, select **Refresh monitor**.
+5. **Teammate:** Return to the invitation page, set a username and password, and select **Join workspace**. You’ll join as a **Reader** with an empty vault.
 
-With the Compose stack running, from `apps/frontend`:
+### Share a file and revoke access
 
-```powershell
-npx playwright install chromium
-npx playwright test
-```
+1. **Owner:** Go to **File vault → Upload a file**. Pick a small text file, such as `notes.txt`. It starts private.
+2. **Owner:** Select **Access** beside the file, then **Grant access** next to `sokha@example.org`.
+3. **Reader:** Refresh **File vault**. The file should say **Shared with you**. Try **Preview** and **Download**.
+4. **Owner:** Select **Access → Revoke**. When the Reader refreshes, the file disappears. Open **Security report** to see the grant, preview, download and revocation.
 
-The browser test creates new sample accounts and files. Set `SOLARIS_URL` to test a different local origin or `BROWSER_CHANNEL=chrome` to use installed Chrome.
+**Revoke** stops new download links for one person. A link already issued can work for up to 60 seconds. **Delete** asks you to confirm the filename and removes the file from everyone’s vault. Neither action erases copies someone already downloaded.
 
-Use `docker compose stop` to stop the stack without removing data. For an existing stack, `docker compose run --rm api python -m solaris.maintenance` cleans expired sessions, invitations, abandoned uploads older than 24 hours, and any residual object versions for deleted files.
+## Workspace roles
+
+**A role controls what you can do. Sharing controls which files you can open.** Even the Owner and Admins need someone to share a teammate’s private file with them.
+
+| Role | What you can do |
+| --- | --- |
+| **Owner** | Everything an Admin can do, plus appoint or demote Admins, transfer ownership and delete the organization. |
+| **Admin** | Everything an Editor can do, plus invite and approve teammates, assign non-admin roles and review activity. |
+| **Editor** | Upload files, share or delete your own files, and open files shared with you. |
+| **Reader** | Preview and download files shared with you. This is the starting role for invited teammates. |
+| **Auditor** | Review activity and the 30-day security report. Vault access is suspended, including access to previously shared files. |
+
+To change a role, open **Team & access → Member directory → Edit role**, choose a role and select **Save role**.
+
+<details>
+<summary>Transfer ownership or delete an organization</summary>
+
+Only the Owner can use **Team & access → Organization ownership**. Both actions require the Owner’s password.
+
+- **Transfer ownership:** Choose a current Admin. The previous Owner becomes an Admin. Individual files keep their original owners.
+- **Delete organization:** Type the exact organization name to confirm. This permanently removes the workspace, its accounts, invitations, files and activity history.
+
+</details>
+
+## Open files on another device
+
+**With the default settings, sign in with your email and password.** Your files unlock automatically. Use a strong, unique password because anyone who knows it can also open your vault.
+
+- **Older account or browser-only setup:** In the original browser where your files open, choose **File vault → Enable easy sign-in** and confirm your password once. This replaces any previous recovery code.
+- **Prefer a separate code?** Uncheck password unlock at signup. In the original vault, select **Use a recovery code instead**, save the code somewhere safe and select **Enable recovery**. On another browser, sign in, enter the code and select **Restore vault**. You can replace a lost code in the original browser.
+
+Before clearing browser data, verify that your files open in a second browser. Without the original browser key or a working backup, a password alone cannot restore older files.
+
+## Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| The site won’t open or returns an error | Check `docker compose ps -a` and `docker compose logs init api web`. The `init` service should exit with code `0`. Check that ports `8080`, `8025` and `9000` are free before startup. |
+| The invitation never arrived in Gmail | Local invitations go to [Mailpit](http://localhost:8025). For a remote demo, ask the host to forward your personal link. |
+| An email address is already registered | Sign in or use another sample address, such as `reader2@example.org`. Each address can belong to only one account. |
+| I joined but can’t see a file | Ask the file owner to grant you access, then refresh. Joining a team alone doesn’t share its files. |
+| Upload or preview is missing | Only Owners, Admins and Editors can upload, up to 25 MiB per file. Preview supports `.txt`, `.md`, `.csv`, `.json` and `.log` files up to 1 MiB. |
+| My old vault is locked | Try the original browser profile and exact site address. `localhost`, `127.0.0.1` and a temporary tunnel URL each have separate browser storage. |
+
+## Learn more
+
+- [Project report (PDF)](docs/Solaris-Project-Report.pdf) — illustrated walkthrough, design, implementation and test results.
+- [Architecture](docs/architecture.md) — data flow, permission matrix, storage and operations.
+- [Security model](docs/security.md) — AES-256-GCM, RSA-OAEP, password recovery and limitations.
+- [Developer guide](docs/development.md) — source map, tests, maintenance, email delivery and Cloudflare demos.
