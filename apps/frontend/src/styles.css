@@ -87,6 +87,9 @@ button.delete-action { color: #963e34; }
 .workbench { display: grid; grid-template-columns: 215px minmax(0, 1fr); min-height: 100vh; }
 .workspace-rail { background: var(--ink); color: white; display: flex; flex-direction: column; gap: 44px; padding: 25px 18px; }
 .workspace-rail .brand { margin-left: 8px; }
+@media (min-width: 1001px) {
+  .workspace-rail { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; }
+}
 .rail-group .kicker { color: #aac2ce; margin: 0 12px 10px; }
 .workspace-nav { display: flex; flex-direction: column; gap: 6px; }
 .workspace-nav a { display: inline-flex; align-items: center; gap: 10px; padding: 11px 12px; color: #dae6ec; font-weight: 600; border-radius: 8px; }
@@ -114,6 +117,12 @@ button.delete-action { color: #963e34; }
 .member-tags { display: inline-flex; align-items: center; gap: 6px; }
 .role-chip { border-radius: 6px; padding: 3px 8px; background: #eef0f1; font-size: .8rem; text-transform: capitalize; }
 .role-chip.admin { background: #f7e6d1; color: #764521; }
+.role-chip.owner, .badge.owner { background: #ffefbf; color: #624211; }
+.role-chip.auditor, .badge.auditor { background: #ede6fc; color: #553687; }
+.owner-settings { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.owner-settings form { max-width: 560px; }
+.owner-settings .actions { margin-top: 16px; }
+.metrics dt { overflow-wrap: anywhere; }
 .role-chip.editor { background: #e4edf6; color: #355975; }
 .role-editor { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fafaf8; }
 .role-editor label { margin: 0 0 10px; }
@@ -129,6 +138,27 @@ button.delete-action { color: #963e34; }
 .vault-head { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 26px; }
 .vault-head .intro { max-width: 56ch; font-size: .935rem; }
 .vault-head .actions { flex-shrink: 0; }
+.recovery {
+  display: flex; align-items: start; gap: 14px; padding: 18px; margin-bottom: 24px;
+  background: #f4f7fc; border: 1px solid #dbe3ef; border-radius: 12px;
+}
+.recovery.locked { background: #fff9e8; border-color: #f2dfa5; }
+.recovery > svg { flex-shrink: 0; margin-top: 2px; }
+.recovery > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.recovery p:not([role]), .recovery small { font-size: .9rem; line-height: 1.55; margin-top: 5px; color: #475671; }
+.recovery form { max-width: 610px; margin-top: 12px; }
+.recovery code {
+  display: block; user-select: all; margin: 14px 0; padding: 12px; font-size: 1rem; line-height: 1.7;
+  background: white; border-radius: 8px; border: 1px solid var(--line);
+}
+.recovery .actions { gap: 14px; }
+.recovery button, .recovery a, .saved-code { display: inline-flex; align-items: center; gap: 8px; }
+.recovery a { font-weight: 700; font-size: .88rem; text-decoration: underline; text-underline-offset: 4px; }
+.saved-code input { width: 18px; height: 18px; min-height: 0; flex-shrink: 0; margin: 0; accent-color: var(--ink); }
+.unlock-choice { margin-block: 16px; }
+.unlock-choice .saved-code { margin: 0 0 4px; }
+.recovery .code-option { padding: 4px 0; font-size: .83rem; border: none; background: transparent; text-decoration: underline; }
+.recovery summary { margin-top: 10px; cursor: pointer; font-size: .88rem; font-weight: 700; }
 .vault-library[data-dragging=true] { outline: 2px dashed #b77a00; background: #fffaeb; }
 .refresh { height: 44px; }
 .upload { position: relative; flex-shrink: 0; display: flex; gap: 10px; align-items: center; margin: 0;

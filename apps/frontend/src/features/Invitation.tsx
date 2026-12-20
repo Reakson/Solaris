@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, message, type Profile } from "../api";
 import { Brand } from "../components/Brand";
-import { enrollDevice } from "../crypto/device-store";
+import { registerAccount } from "../crypto/recovery";
+import { UnlockChoice } from "./Auth";
 
 interface Invitation {
   organization: string; email: string; status: "invited" | "pending" | "approved" | "denied";
@@ -13,6 +14,7 @@ export function InvitationPage({ token, profile, onLogin, onLogout, leave }: {
   const [invite, setInvite] = useState<Invitation>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [easy, setEasy] = useState(true);
   const [revision, refresh] = useState(0);
   const pending = invite?.status === "pending";
   useEffect(() => {
@@ -39,8 +41,7 @@ export function InvitationPage({ token, profile, onLogin, onLogout, leave }: {
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true); setError("");
     try {
-      const public_key = await enrollDevice();
-      onLogin(await api<Profile>("/register", "POST", { ...fields, email: invite.email, public_key, invitation: token }));
+      onLogin(await registerAccount({ ...fields, email: invite.email, invitation: token }, easy));
       leave();
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   }
@@ -58,11 +59,12 @@ export function InvitationPage({ token, profile, onLogin, onLogout, leave }: {
           You can also reopen the link in your invitation email.</p></div>}
         {invite?.status === "denied" && <p className="notice">Your request was denied. Contact your administrator if you need a new invitation.</p>}
         {invite?.status === "approved" && <form onSubmit={enroll}>
-          <p className="notice">Request approved. Finish setting up your account on the browser you’ll use for your vault.</p>
+          <p className="notice">Request approved. Finish setting up your account.</p>
           <label>Username<input name="username" autoComplete="nickname" maxLength={80} defaultValue={invite.email.split("@")[0]} required /></label>
           <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required /></label>
-          <small>Use at least 12 characters. Your device key is stored only in this browser profile. Clearing site data removes it.</small>
-          <button className="primary submit" disabled={busy}>{busy ? "Enrolling…" : "Enroll this device"}</button>
+          <small>Use at least 12 characters.</small>
+          <UnlockChoice easy={easy} setEasy={setEasy} />
+          <button className="primary submit" disabled={busy}>{busy ? "Joining…" : "Join workspace"}</button>
         </form>}
       </>}
       {!invite && !error && <p role="status">Checking your invitation…</p>}

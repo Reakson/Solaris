@@ -42,6 +42,10 @@ def invite(data: Invite, member: Actor, db: DB):
     admin(member)
     email = data.email.lower()
     org = db.scalar(select(Organization).where(Organization.id == member.org_id).with_for_update())
+    if not org:
+        raise HTTPException(404, "Organization not found.")
+    db.refresh(member)
+    admin(member)
     if db.scalar(select(Member.id).where(Member.email == email)):
         raise HTTPException(409, "This address already has a Solaris account.")
     previous = db.scalars(select(Invitation).where(Invitation.org_id == org.id,

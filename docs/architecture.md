@@ -4,24 +4,30 @@ The React client and FastAPI service are independent deployments. Nginx serves t
 
 ## Request flow
 
-1. An organization admin enrolls one RSA public key with their account. Invitations bind a new member to an email and organization. After approval and enrollment, the member starts as Reader; admins assign roles to enrolled teammates in the dashboard. Only token digests are stored. Invitations expire after 24 hours; sessions after 12 hours.
+1. The organization creator becomes Owner and enrolls an RSA public key. Invitations bind a new member to an email and organization. After approval and enrollment, the member starts as Reader; the Owner and Admins assign roles in the dashboard. Only token digests are stored. Invitations expire after 24 hours; sessions after 12 hours.
 2. The browser generates a fresh AES key and encrypts the file and name. `POST /api/files` reserves ciphertext bytes (default organization limit: 1 GiB, configurable via `ORG_QUOTA_BYTES`), records the owner's wrapped key, and returns a five-minute signed POST form constrained to one key and one object size. Reservations serialize on the organization's database row.
 3. After sending the ciphertext, the owner calls `/complete`. The API checks storage metadata and pins the immutable object version. A retry is safe; incomplete uploads are hidden. The client caps plaintext at 25 MiB because this format operates on a whole file in memory.
 4. An owner sharing an existing file unwraps its AES key locally and wraps it for the selected member's public key. The API validates ownership and organization membership, then commits the grant and audit entry together.
 5. The list endpoint returns only completed files with a grant for the authenticated member, in pages of 50. To download, the client requests a short-lived URL for the pinned version and authenticates the ciphertext locally. A download audit event records **authorization**, not proof the file was read.
+6. Password unlock adds a secondary public key and an encrypted backup at enrollment. Sign-in derives a separate wrapping key locally and opens this backup on a new browser. Users can opt out and use an independent recovery code instead. For existing accounts, the original browser proves possession of its enrolled key and supplies a secondary wrap for every existing grant, including pending uploads. The API applies the backup and wraps atomically. New uploads and shares check the recipient's current recovery key under a row lock; stale clients must refresh. Revocation deletes both wraps in the same grant.
 
 ## Permissions
 
-| Operation | Reader | Editor | Admin |
-| --- | --- | --- | --- |
-| List organization members and public keys | Yes | Yes | Yes |
-| List and download files | Granted files only | Granted files only | Granted files only |
-| Upload | No | Yes | Yes |
-| Grant/revoke access | No | Owned files only | Owned files only |
-| Delete files | No | Owned files only | Owned files only |
-| Invite teammates, review requests, change other members’ roles, read audit log | No | No | Yes |
+| Operation | Reader | Editor | Admin | Owner | Auditor |
+| --- | --- | --- | --- | --- | --- |
+| List organization members and public keys | Yes | Yes | Yes | Yes | No |
+| List and download files | Granted | Granted | Granted | Granted | No |
+| Upload | No | Yes | Yes | Yes | No |
+| Share, revoke or delete | No | Own files | Own files | Own files | No |
+| Invite, approve and assign non-admin roles | No | No | Yes | Yes | No |
+| View activity and 30-day security report | No | No | Yes | Yes | Yes |
+| Appoint/demote Admins, transfer ownership, delete organization | No | No | No | Yes | No |
 
-The backend checks permissions on requests. Composite foreign keys prevent cross-organization owners and grants. The pilot has no multi-organization identity, external sharing, administrative override for file decryption, or device rotation.
+Migration 0008 promotes the earliest enrolled current Admin in each legacy organization. A partial unique index allows at most one Owner. Role edits and password-confirmed ownership transfers serialize on the organization row. Transfers swap roles in one transaction without moving file ownership. Auditor access suspends grants without erasing them; revocation still removes a grant. Existing downloads and already-issued links retain the usual limits.
+
+Organization deletion verifies the Owner's credential and exact organization name, removes sessions and tenant data in one transaction, and queues versioned object cleanup for the existing maintenance job. A background purge also runs immediately after commit.
+
+The backend checks permissions on requests. Composite foreign keys prevent cross-organization owners and grants. The pilot has no multi-organization identity, external sharing, administrative override for file decryption, or primary device rotation.
 
 ## Operations
 

@@ -14,6 +14,20 @@ The object body is the AES-GCM ciphertext and tag for the original bytes, not ba
 
 The non-extractable RSA private `CryptoKey` stays in the enrolled browser profile's IndexedDB. The AES key is temporarily extractable where wrapping or rewrapping requires it. Signing in to a different browser can grant account access but does not give it this private key. No plaintext filenames, private keys, or unwrapped file keys are submitted to the API.
 
+## Cross-browser unlock
+
+New accounts default to password unlock, with an explicit choice at signup. The browser generates a random 16-byte salt and derives a 256-bit master key with PBKDF2-HMAC-SHA-256 (600,000 iterations). HKDF-SHA-256 with that salt and distinct UTF-8 info strings `solaris:password:v1:login` and `solaris:password:v1:backup` produces independent 256-bit keys. The base64 login credential is authenticated with Argon2id on the server. The other key stays in the browser and wraps the separate recovery private key with AES-256-GCM. The AAD is UTF-8 JSON `["solaris:password:v1", primaryPublicKey, recoveryPublicKey]`. The primary public key uniquely binds the backup before the account ID exists. Registration saves the encrypted backup and public keys together.
+
+`POST /login/options` returns the public salt for a password-unlock account, otherwise null. This exposes which addresses use password unlock. The client never retries a failed derived login with the original password. Legacy accounts still use the original password protocol. A one-time upgrade verifies the current password on the server, proves possession of the original browser key and replaces the login hash and backup atomically. Use TLS and trust the serving application. An attacker with the account password can open files in this mode; the encrypted backup also allows offline password guesses if the database leaks. This is a usability tradeoff, not a second factor.
+
+### Separate code option
+
+Setup creates a separate RSA-3072-OAEP key pair in the original browser. The browser uses a random 32-byte recovery code directly as an AES-256-GCM key to wrap the recovery private key (PKCS#8). The stored backup is base64 of a 12-byte random IV followed by ciphertext and tag. AAD is the UTF-8 JSON array `["solaris:recovery:v1", memberId, primaryPublicKey, recoveryPublicKey]`. The code is displayed once and never submitted to the service. The client verifies the encrypted backup against its public key before activation. Restored private keys are saved non-extractable in IndexedDB.
+
+Enabling either option on an existing account requires the original private key: the service encrypts a fresh 32-byte challenge using the enrolled public key and the distinct OAEP label `solaris:recovery:v1`. The client unwraps it as a non-extractable HMAC-SHA-256 key and signs the new public key's base64 text. The session stores a short-lived commitment to the expected answer, account, old recovery key, proposed backup and grant snapshot. A successful commit consumes it. File contents are not downloaded or re-encrypted. Each grant gains a second wrap of the same file key.
+
+Protect the code separately from the service. Anyone with both the code and a copy of the backup can recover that secondary key. Replacing a code updates the backup and secondary wraps; it cannot erase already copied keys, file envelopes, or plaintext. A lost primary device cannot be replaced by this feature. If both the original key and recovery code are missing, there is no server-side reset for file decryption.
+
 ## What this protects
 
 Passive exposure of stored file objects and wrapped keys alone does not reveal their plaintext. GCM verification detects modified file contents or filenames. The service still sees identities, organization membership, object sizes, access relationships, and timestamps. Passwords are hashed with Argon2id. Sessions use opaque high-entropy tokens with only their SHA-256 digests stored server-side, HttpOnly SameSite cookies, and a custom request header on mutations. The application expects a same-origin UI and API; do not enable arbitrary credentialed CORS.

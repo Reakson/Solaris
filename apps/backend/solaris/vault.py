@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 
 from . import storage
 from .db import DeletedObject, Grant, Member, Organization, VaultFile
-from .security import Actor, DB, now, record
+from .security import Actor, DB, file_manager, now, record, vault_access
 
 router = APIRouter(prefix="/files")
 MAX_BYTES = 25 * 1024 * 1024
@@ -22,13 +22,20 @@ def decode(value):
 
 class Wrapped(BaseModel):
     wrapped_key: str = Field(min_length=512, max_length=512)
+    recovery_public_key: str | None = Field(default=None, max_length=1024)
+    recovery_wrapped_key: str | None = Field(default=None, min_length=512, max_length=512)
 
-    @field_validator("wrapped_key")
+    @field_validator("wrapped_key", "recovery_wrapped_key")
     @classmethod
     def valid_wrap(cls, value: str):
-        if len(decode(value)) != 384:
+        if value is not None and len(decode(value)) != 384:
             raise ValueError("Expected an RSA-3072 wrapped key")
         return value
+
+    def check_recipient(self, recipient: Member):
+        if (recipient.recovery_public_key != self.recovery_public_key or
+                bool(self.recovery_wrapped_key) != bool(recipient.recovery_public_key)):
+            raise HTTPException(409, "Recovery settings changed. Reload the page and try again.")
 
 
 class Upload(Wrapped):
@@ -49,8 +56,7 @@ class Upload(Wrapped):
 
 
 def owned(db, member, file_id, *, ready=True):
-    if member.role == "reader":
-        raise HTTPException(403, "Managing owned files requires the editor or admin role.")
+    file_manager(member)
     file = db.scalar(select(VaultFile).where(VaultFile.id == file_id, VaultFile.org_id == member.org_id,
                      VaultFile.owner_id == member.id).with_for_update())
     if not file or (ready and not file.object_version):
@@ -59,25 +65,29 @@ def owned(db, member, file_id, *, ready=True):
 
 
 def readable(member):
+    vault_access(member)
     return select(VaultFile, Grant).join(Grant, Grant.file_id == VaultFile.id).where(
         VaultFile.org_id == member.org_id, Grant.member_id == member.id, VaultFile.object_version.is_not(None))
 
 
 @router.post("", status_code=201)
 def begin(data: Upload, member: Actor, db: DB):
-    if member.role == "reader":
-        raise HTTPException(403, "Upload requires the editor or admin role.")
+    file_manager(member)
     # Serialize reservations within one organization so concurrent uploads cannot
     # both consume the same remaining quota. Pending uploads count immediately.
     db.execute(select(Organization.id).where(Organization.id == member.org_id).with_for_update())
+    db.refresh(member, with_for_update=True)
+    file_manager(member)
+    data.check_recipient(member)
     reserved = db.scalar(select(func.coalesce(func.sum(VaultFile.size), 0)).where(VaultFile.org_id == member.org_id))
     if reserved + data.size > int(os.getenv("ORG_QUOTA_BYTES", str(1024**3))):
         raise HTTPException(409, "Organization storage quota exceeded.")
     file = VaultFile(org_id=member.org_id, owner_id=member.id, created=now(),
-                     **data.model_dump(exclude={"wrapped_key"}))
+                     **data.model_dump(exclude={"wrapped_key", "recovery_public_key", "recovery_wrapped_key"}))
     db.add(file)
     db.flush()
-    db.add(Grant(file_id=file.id, member_id=member.id, org_id=member.org_id, wrapped_key=data.wrapped_key))
+    db.add(Grant(file_id=file.id, member_id=member.id, org_id=member.org_id, wrapped_key=data.wrapped_key,
+                 recovery_wrapped_key=data.recovery_wrapped_key))
     form = storage.upload_form(file)
     db.commit()
     return {"id": file.id, "upload": form}
@@ -97,7 +107,8 @@ def listing(member: Actor, db: DB, offset: int = Query(default=0, ge=0)):
     rows = db.execute(readable(member).order_by(VaultFile.created.desc(), VaultFile.id).offset(offset).limit(50))
     return [{"id": f.id, "owner_id": f.owner_id, "created": f.created, "size": f.size,
              "envelope_version": f.envelope_version, "content_iv": f.content_iv, "name_iv": f.name_iv,
-             "encrypted_name": f.encrypted_name, "wrapped_key": g.wrapped_key} for f, g in rows]
+             "encrypted_name": f.encrypted_name, "wrapped_key": g.wrapped_key,
+             "recovery_wrapped_key": g.recovery_wrapped_key} for f, g in rows]
 
 
 @router.post("/{file_id}/download")
@@ -137,14 +148,19 @@ def delete_file(file_id: str, member: Actor, db: DB):
 @router.put("/{file_id}/grants/{member_id}", status_code=204)
 def share(file_id: str, member_id: str, data: Wrapped, member: Actor, db: DB):
     owned(db, member, file_id)
-    recipient = db.get(Member, member_id)
-    if not recipient or recipient.org_id != member.org_id:
+    recipient = db.scalar(select(Member).where(Member.id == member_id, Member.org_id == member.org_id)
+                          .with_for_update())
+    if not recipient:
         raise HTTPException(404, "Recipient not found.")
     if member.id == member_id:
         raise HTTPException(400, "The owner already has access.")
+    if recipient.role == "auditor":
+        raise HTTPException(403, "Auditors cannot receive files.")
+    data.check_recipient(recipient)
     grant = db.get(Grant, (file_id, member_id))
     if not grant:
-        db.add(Grant(org_id=member.org_id, member_id=member_id, file_id=file_id, wrapped_key=data.wrapped_key))
+        db.add(Grant(org_id=member.org_id, member_id=member_id, file_id=file_id, wrapped_key=data.wrapped_key,
+                     recovery_wrapped_key=data.recovery_wrapped_key))
         record(db, member, "access.granted", f"{file_id}:{member_id}")
         db.commit()
 

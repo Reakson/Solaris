@@ -41,8 +41,23 @@ Actor = Annotated[Member, Depends(current_member)]
 
 
 def admin(member: Member):
-    if member.role != "admin":
+    if member.role not in ("owner", "admin"):
         raise HTTPException(403, "Organization administrator required.")
+
+
+def audit_access(member: Member):
+    if member.role not in ("owner", "admin", "auditor"):
+        raise HTTPException(403, "Audit access required.")
+
+
+def vault_access(member: Member):
+    if member.role == "auditor":
+        raise HTTPException(403, "Auditors cannot access the vault.")
+
+
+def file_manager(member: Member):
+    if member.role not in ("owner", "admin", "editor"):
+        raise HTTPException(403, "Your role cannot manage files.")
 
 
 def record(db: Session, member: Member, action: str, subject: str):

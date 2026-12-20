@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     BigInteger, CheckConstraint, ForeignKey, ForeignKeyConstraint, Index,
-    String, Text, UniqueConstraint, create_engine,
+    String, Text, UniqueConstraint, create_engine, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -27,7 +27,9 @@ class Member(Base):
     __tablename__ = "members"
     __table_args__ = (
         UniqueConstraint("org_id", "id"),
-        CheckConstraint("role IN ('admin','editor','reader')"),
+        CheckConstraint("role IN ('owner','admin','editor','reader','auditor')", name="members_role_check"),
+        Index("uq_organization_owner", "org_id", unique=True,
+              postgresql_where=text("role = 'owner'"), sqlite_where=text("role = 'owner'")),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -35,8 +37,10 @@ class Member(Base):
     username: Mapped[str | None] = mapped_column(String(80))
     password_hash: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(String(10))
-    # The pilot enrolls exactly one device per member.
     public_key: Mapped[str] = mapped_column(Text, unique=True)
+    recovery_public_key: Mapped[str | None] = mapped_column(Text)
+    recovery_backup: Mapped[str | None] = mapped_column(Text)
+    unlock_salt: Mapped[str | None] = mapped_column(String(24))
 
 
 class LoginSession(Base):
@@ -45,6 +49,8 @@ class LoginSession(Base):
     member_id: Mapped[str] = mapped_column(ForeignKey("members.id"))
     expires: Mapped[int] = mapped_column(BigInteger)
     last_seen: Mapped[int | None] = mapped_column(BigInteger)
+    recovery_proof: Mapped[str | None] = mapped_column(String(64))
+    recovery_expires: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Invitation(Base):
@@ -93,6 +99,7 @@ class Grant(Base):
     member_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     org_id: Mapped[str] = mapped_column(String(36))
     wrapped_key: Mapped[str] = mapped_column(Text)
+    recovery_wrapped_key: Mapped[str | None] = mapped_column(Text)
 
 
 class AuditEvent(Base):

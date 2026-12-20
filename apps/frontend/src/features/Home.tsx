@@ -10,7 +10,7 @@ const steps = [
 const questions = [
   ["How do I join an existing team?", "Choose Accept invitation and paste the link from your email. Request access, then use the same link after an admin approves you to finish setting up your account."],
   ["Who can open my files?", "You and the teammates you grant access to can open a file on your enrolled browsers. An admin role alone does not give someone access to your files."],
-  ["Can I sign in on another device?", "You can sign in, but you need the original browser profile to open files. This pilot has no key recovery. Clearing site data or losing that profile can permanently lock you out of your files."],
+  ["Can I sign in on another device?", "Yes. New accounts unlock files at sign-in by default. For an older account, choose Enable easy sign-in once in the browser where your files open. If you chose a separate recovery code instead, use it after signing in."],
   ["What happens when I revoke access?", "Solaris stops issuing new download links for that teammate. Existing links can work for up to 60 seconds, and copies already downloaded stay readable."],
 ];
 
@@ -48,7 +48,7 @@ export function Home() {
         <div>
           <p className="kicker"><KeyRound size={16} /> Security</p>
           <h2>Your key stays in your browser.</h2>
-          <p>Solaris encrypts files with AES-256-GCM. When you share a file, your browser protects its key with your teammate’s public key. Your private key stays on your device.</p>
+          <p>Solaris encrypts files with AES-256-GCM. Your original private key stays on your device. Your browser can protect a separate backup key with your password or a recovery code.</p>
           <a href="#faq">What if I change devices? <ArrowRight size={17} /></a>
         </div>
         <VaultDial />

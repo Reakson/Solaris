@@ -11,16 +11,21 @@ function store(): Promise<IDBDatabase> {
 
 export async function enrollDevice() {
   const device = await newDevice();
+  await saveDeviceKey(device.publicKey, device.privateKey);
+  return device.publicKey;
+}
+
+export async function saveDeviceKey(publicKey: string, privateKey: CryptoKey) {
+  if (privateKey.extractable || privateKey.type !== "private") throw new Error("Invalid device key.");
   const db = await store();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("keys", "readwrite");
-      tx.objectStore("keys").put(device.privateKey, device.publicKey);
+      tx.objectStore("keys").put(privateKey, publicKey);
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new Error("Device key could not be saved."));
     });
   } finally { db.close(); }
-  return device.publicKey;
 }
 
 export async function deviceKey(publicKey: string): Promise<CryptoKey | undefined> {

@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { api, message, type Profile } from "../api";
-import { enrollDevice } from "../crypto/device-store";
+import { message, type Profile } from "../api";
+import { registerAccount, signIn } from "../crypto/recovery";
 import { Brand, VaultDial } from "../components/Brand";
 
 export function Auth({ mode, onLogin }: { mode: "login" | "create" | "join"; onLogin: (p: Profile) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [easy, setEasy] = useState(true);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -18,8 +19,7 @@ export function Auth({ mode, onLogin }: { mode: "login" | "create" | "join"; onL
     }
     setBusy(true); setError("");
     try {
-      if (mode !== "login") data.public_key = await enrollDevice();
-      onLogin(await api<Profile>(mode === "login" ? "/login" : "/register", "POST", data));
+      onLogin(mode === "login" ? await signIn(String(data.email), String(data.password)) : await registerAccount(data, easy));
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   }
   const title = mode === "login" ? "Welcome back." : mode === "create" ? "Create your workspace." : "Join your team.";
@@ -46,8 +46,8 @@ export function Auth({ mode, onLogin }: { mode: "login" | "create" | "join"; onL
       <label>Email<input name="email" type="email" placeholder="you@company.com" autoComplete="username" required /></label>
       <label>Password<input name="password" type="password" placeholder={mode === "create" ? "At least 12 characters" : undefined} minLength={mode === "login" ? 1 : 12}
         maxLength={256} autoComplete={mode === "login" ? "current-password" : "new-password"} required /></label></>}
-      {mode === "create" && <p className="notice">This browser holds your only device key. Clearing site data removes access to your files. Use sample files for this pilot.</p>}
-      <button className="primary submit" disabled={busy}>{busy ? "Working…" : mode === "login" ? "Sign in" : mode === "join" ? "Open invitation" : "Enroll this device"}<span aria-hidden="true">→</span></button>
+      {mode === "create" && <UnlockChoice easy={easy} setEasy={setEasy} />}
+      <button className="primary submit" disabled={busy}>{busy ? "Working…" : mode === "login" ? "Sign in" : mode === "join" ? "Open invitation" : "Create workspace"}<span aria-hidden="true">→</span></button>
     </form>
     {error && <p role="alert">{error}</p>}
     <div className="auth-options" aria-label="Other account actions" role="group">
@@ -59,5 +59,14 @@ export function Auth({ mode, onLogin }: { mode: "login" | "create" | "join"; onL
     </div>
     </section></main>
     <footer className="shell-footer"><span>Solaris · Organization vault</span><span>Local pilot</span></footer>
+  </div>;
+}
+
+export function UnlockChoice({easy, setEasy}: {easy: boolean; setEasy: (easy: boolean) => void}) {
+  return <div className="unlock-choice">
+    <label className="saved-code"><input type="checkbox" checked={easy} onChange={e => setEasy(e.target.checked)} />
+      Unlock my files when I sign in on other devices</label>
+    <small>{easy ? "Anyone with your password can open your files. Use a strong, unique password."
+      : "Only this browser can open files until you set up recovery."}</small>
   </div>;
 }

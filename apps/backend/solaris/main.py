@@ -2,12 +2,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
-from . import identity, onboarding, vault
+from . import identity, onboarding, organization, recovery, vault
 
 app = FastAPI(title="Solaris Vault", version="0.1.0")
 app.include_router(identity.router, prefix="/api")
 app.include_router(onboarding.router, prefix="/api")
 app.include_router(vault.router, prefix="/api")
+app.include_router(recovery.router, prefix="/api")
+app.include_router(organization.router, prefix="/api")
 
 
 @app.middleware("http")

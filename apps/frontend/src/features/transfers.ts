@@ -1,8 +1,8 @@
-import { api, type VaultFile } from "../api";
+import { api, type Profile, type VaultFile } from "../api";
 import { filename, openContent, seal, unwrap } from "../crypto/envelope";
 
-export async function upload(file: File, publicKey: string) {
-  const { content, envelope } = await seal(file, publicKey);
+export async function upload(file: File, profile: Profile) {
+  const { content, envelope } = await seal(file, profile.public_key, profile.recovery_public_key);
   const { id, upload } = await api<{ id: string; upload: { url: string; fields: Record<string, string> } }>(
     "/files", "POST", envelope);
   const form = new FormData();
